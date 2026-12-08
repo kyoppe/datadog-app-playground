@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { getLeaderboardRangeData } from './leaderboard.backend';
 import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
@@ -158,6 +158,62 @@ function PlayerRows({
         sources?: Record<string, number>;
     }>;
 }) {
+    const scoreListRef = useRef<HTMLOListElement>(null);
+
+    useEffect(() => {
+        const scoreList = scoreListRef.current;
+        if (!scoreList || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        scoreList.scrollTop = 0;
+        const topPauseMs = 6000;
+        const bottomPauseMs = 5000;
+        const pixelsPerSecond = 26;
+        let timeoutId: number | undefined;
+        let animationFrameId: number | undefined;
+        let lastFrameTime: number | undefined;
+
+        const scrollStep = (frameTime: number) => {
+            const maxScroll = scoreList.scrollHeight - scoreList.clientHeight;
+            if (maxScroll < 2) {
+                animationFrameId = undefined;
+                return;
+            }
+
+            if (lastFrameTime === undefined) lastFrameTime = frameTime;
+            const elapsedMs = Math.min(frameTime - lastFrameTime, 50);
+            lastFrameTime = frameTime;
+            scoreList.scrollTop = Math.min(
+                maxScroll,
+                scoreList.scrollTop + (elapsedMs * pixelsPerSecond) / 1000,
+            );
+
+            if (scoreList.scrollTop >= maxScroll - 1) {
+                animationFrameId = undefined;
+                timeoutId = window.setTimeout(() => {
+                    scoreList.scrollTop = 0;
+                    scheduleScroll(topPauseMs);
+                }, bottomPauseMs);
+                return;
+            }
+
+            animationFrameId = window.requestAnimationFrame(scrollStep);
+        };
+
+        const scheduleScroll = (delayMs: number) => {
+            timeoutId = window.setTimeout(() => {
+                lastFrameTime = undefined;
+                animationFrameId = window.requestAnimationFrame(scrollStep);
+            }, delayMs);
+        };
+
+        scheduleScroll(topPauseMs);
+
+        return () => {
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
+        };
+    }, [rows]);
+
     if (rows.length === 0) {
         return (
             <div className="empty-board">
@@ -184,7 +240,13 @@ function PlayerRows({
                 ))}
             </ol>
             {rows.length > 3 && (
-                <ol className="score-list" start={4}>
+                <ol
+                    ref={scoreListRef}
+                    className="score-list"
+                    start={4}
+                    aria-label="4位以下のランキング。先頭で6秒静止した後、連続スクロールします"
+                    tabIndex={0}
+                >
                     {rows.slice(3).map((row) => (
                         <li className="score-row" key={`${row.player}:${row.session}`}>
                             <span className="lower-rank">{row.rank}.</span>

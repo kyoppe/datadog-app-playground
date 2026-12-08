@@ -110,6 +110,28 @@ test('leaderboard ranks each player round and excludes configured names', () => 
     assert.equal(result.obsidianLeaders[0].label, 'Aoi #2');
 });
 
+test('leaderboard keeps ranks beyond the initial top ten for scrolling', () => {
+    const mainSeries = Array.from({ length: 12 }, (_, index) => ({
+        tags: {
+            player: `Player${String(index + 1).padStart(2, '0')}`,
+            session: 's1',
+            source: 'mining',
+        },
+        points: [[100, 100 - index]],
+    }));
+
+    const result = buildLeaderboard(mainSeries, [], []);
+
+    assert.equal(result.rows.length, 12);
+    assert.deepEqual(
+        result.rows.slice(-2).map(({ label, score, rank }) => ({ label, score, rank })),
+        [
+            { label: 'Player11', score: 90, rank: 11 },
+            { label: 'Player12', score: 89, rank: 12 },
+        ],
+    );
+});
+
 test('source leader cards use their dedicated category query series', () => {
     const mainSeries = [
         { tags: { player: 'Aoi', session: 's1', source: 'mining' }, points: [[100, 8]] },
