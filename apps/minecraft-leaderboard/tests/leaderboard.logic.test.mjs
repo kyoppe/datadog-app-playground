@@ -11,13 +11,25 @@ import {
     shiftDateValue,
     todayInJst,
 } from '../src/leaderboard.logic.mjs';
-import { getScrollOverflow } from '../src/score-scroll.logic.mjs';
+import { advanceScrollPosition, getScrollOverflow } from '../src/score-scroll.logic.mjs';
 
 test('scroll overflow follows the rendered content and viewport heights', () => {
     assert.equal(getScrollOverflow(203, 203), 0);
     assert.equal(getScrollOverflow(406, 203), 203);
     assert.equal(getScrollOverflow(180, 203), 0);
     assert.equal(getScrollOverflow(Number.NaN, 203), 0);
+});
+
+test('scroll position accumulates subpixel frame movement before DOM rounding', () => {
+    let logicalPosition = 0;
+    let renderedPosition = 0;
+
+    for (let frame = 0; frame < 60; frame += 1) {
+        logicalPosition = advanceScrollPosition(logicalPosition, 16, 26, 500);
+        renderedPosition = Math.round(logicalPosition);
+    }
+
+    assert.equal(renderedPosition, 25);
 });
 
 test('daily selector uses the Tokyo calendar day', () => {

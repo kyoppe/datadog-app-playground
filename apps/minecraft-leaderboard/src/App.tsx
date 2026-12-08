@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { getLeaderboardRangeData } from './leaderboard.backend';
 import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
-import { getScrollOverflow } from './score-scroll.logic.mjs';
+import { advanceScrollPosition, getScrollOverflow } from './score-scroll.logic.mjs';
 import datadogLogo from './assets/datadog-logo-horizontal-white.svg';
 import './app.css';
 import './leaderboard.css';
@@ -172,6 +172,7 @@ function PlayerRows({
         let timeoutId: number | undefined;
         let animationFrameId: number | undefined;
         let lastFrameTime: number | undefined;
+        let logicalScrollTop = 0;
         let cycleId = 0;
 
         const scrollStep = (frameTime: number, activeCycleId: number) => {
@@ -185,15 +186,19 @@ function PlayerRows({
             if (lastFrameTime === undefined) lastFrameTime = frameTime;
             const elapsedMs = Math.min(frameTime - lastFrameTime, 50);
             lastFrameTime = frameTime;
-            scoreList.scrollTop = Math.min(
+            logicalScrollTop = advanceScrollPosition(
+                logicalScrollTop,
+                elapsedMs,
+                pixelsPerSecond,
                 maxScroll,
-                scoreList.scrollTop + (elapsedMs * pixelsPerSecond) / 1000,
             );
+            scoreList.scrollTop = logicalScrollTop;
 
-            if (scoreList.scrollTop >= maxScroll - 1) {
+            if (logicalScrollTop >= maxScroll - 1) {
                 animationFrameId = undefined;
                 timeoutId = window.setTimeout(() => {
                     if (activeCycleId !== cycleId) return;
+                    logicalScrollTop = 0;
                     scoreList.scrollTop = 0;
                     scheduleScroll(activeCycleId);
                 }, bottomPauseMs);
@@ -221,6 +226,7 @@ function PlayerRows({
             if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
             animationFrameId = undefined;
             lastFrameTime = undefined;
+            logicalScrollTop = 0;
             scoreList.scrollTop = 0;
 
             if (getScrollOverflow(scoreList.scrollHeight, scoreList.clientHeight) < 2) return;
