@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { getLeaderboardRangeData } from './leaderboard.backend';
 import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
+import { getScrollOverflow } from './score-scroll.logic.mjs';
 import datadogLogo from './assets/datadog-logo-horizontal-white.svg';
 import './app.css';
 import './leaderboard.css';
@@ -163,6 +164,7 @@ function PlayerRows({
     useEffect(() => {
         const scoreList = scoreListRef.current;
         if (!scoreList) return;
+        const scoreContent = scoreList.querySelector<HTMLOListElement>('.score-list');
 
         const topPauseMs = 6000;
         const bottomPauseMs = 5000;
@@ -174,7 +176,7 @@ function PlayerRows({
 
         const scrollStep = (frameTime: number, activeCycleId: number) => {
             if (activeCycleId !== cycleId) return;
-            const maxScroll = scoreList.scrollHeight - scoreList.clientHeight;
+            const maxScroll = getScrollOverflow(scoreList.scrollHeight, scoreList.clientHeight);
             if (maxScroll < 2) {
                 animationFrameId = undefined;
                 return;
@@ -221,12 +223,13 @@ function PlayerRows({
             lastFrameTime = undefined;
             scoreList.scrollTop = 0;
 
-            if (scoreList.scrollHeight - scoreList.clientHeight < 2) return;
+            if (getScrollOverflow(scoreList.scrollHeight, scoreList.clientHeight) < 2) return;
             scheduleScroll(cycleId);
         };
 
         const resizeObserver = new ResizeObserver(restartCycle);
         resizeObserver.observe(scoreList);
+        if (scoreContent) resizeObserver.observe(scoreContent);
         window.addEventListener('resize', restartCycle);
         restartCycle();
 

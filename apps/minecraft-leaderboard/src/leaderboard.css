@@ -1417,7 +1417,7 @@ textarea {
 
     .score-list-viewport {
         min-height: 0;
-        flex: 1 1 auto;
+        flex: 1 1 0px;
         overflow-x: hidden;
         overflow-y: auto;
         scrollbar-width: none;

@@ -11,6 +11,14 @@ import {
     shiftDateValue,
     todayInJst,
 } from '../src/leaderboard.logic.mjs';
+import { getScrollOverflow } from '../src/score-scroll.logic.mjs';
+
+test('scroll overflow follows the rendered content and viewport heights', () => {
+    assert.equal(getScrollOverflow(203, 203), 0);
+    assert.equal(getScrollOverflow(406, 203), 203);
+    assert.equal(getScrollOverflow(180, 203), 0);
+    assert.equal(getScrollOverflow(Number.NaN, 203), 0);
+});
 
 test('daily selector uses the Tokyo calendar day', () => {
     assert.equal(todayInJst(new Date('2026-12-10T16:00:00.000Z')), '2026-12-11');
