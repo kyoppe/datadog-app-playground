@@ -158,7 +158,7 @@ function PlayerRows({
         sources?: Record<string, number>;
     }>;
 }) {
-    const scoreListRef = useRef<HTMLOListElement>(null);
+    const scoreListRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const scoreList = scoreListRef.current;
@@ -265,22 +265,24 @@ function PlayerRows({
                 ))}
             </ol>
             {rows.length > 3 && (
-                <ol
+                <div
                     ref={scoreListRef}
-                    className="score-list"
-                    start={4}
+                    className="score-list-viewport"
                     aria-label="4位以下のランキング。先頭で6秒静止した後、約26px毎秒で連続スクロールします"
+                    role="region"
                     tabIndex={0}
                 >
-                    {rows.slice(3).map((row) => (
-                        <li className="score-row" key={`${row.player}:${row.session}`}>
-                            <span className="lower-rank">{row.rank}.</span>
-                            <span className="lower-player">{row.label}</span>
-                            <strong className="lower-score">{formatScore(row.score)}</strong>
-                            <ScoreBreakdown sources={row.sources} score={row.score} variant="row" />
-                        </li>
-                    ))}
-                </ol>
+                    <ol className="score-list" start={4}>
+                        {rows.slice(3).map((row) => (
+                            <li className="score-row" key={`${row.player}:${row.session}`}>
+                                <span className="lower-rank">{row.rank}.</span>
+                                <span className="lower-player">{row.label}</span>
+                                <strong className="lower-score">{formatScore(row.score)}</strong>
+                                <ScoreBreakdown sources={row.sources} score={row.score} variant="row" />
+                            </li>
+                        ))}
+                    </ol>
+                </div>
             )}
         </>
     );

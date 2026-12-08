@@ -467,7 +467,7 @@ textarea {
     list-style: none;
 }
 
-.score-list::-webkit-scrollbar {
+.score-list-viewport::-webkit-scrollbar {
     display: none;
 }
 
@@ -1415,17 +1415,20 @@ textarea {
         height: 34px;
     }
 
-    .score-list {
+    .score-list-viewport {
         min-height: 0;
         flex: 1 1 auto;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    .score-list {
         grid-auto-flow: row;
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: none;
         gap: 0;
         margin: 6px auto 0;
-        overflow-x: hidden;
-        overflow-y: auto;
-        scrollbar-width: none;
     }
 
     .score-row {
