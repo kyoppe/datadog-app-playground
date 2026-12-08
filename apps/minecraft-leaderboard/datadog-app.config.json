@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/@datadog/create-apps/dist/datadog-app.config.schema.json",
+  "datadogSite": "datadoghq.com",
+  "id": "7e53e533-b659-4394-9c14-cc9918814773",
+  "name": "Minecraft Leaderboard",
+  "description": "Daily high-score board for Minecraft Family Day gameplay.",
+  "tags": []
+}
