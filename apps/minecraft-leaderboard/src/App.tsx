@@ -162,17 +162,18 @@ function PlayerRows({
 
     useEffect(() => {
         const scoreList = scoreListRef.current;
-        if (!scoreList || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!scoreList) return;
 
-        scoreList.scrollTop = 0;
         const topPauseMs = 6000;
         const bottomPauseMs = 5000;
         const pixelsPerSecond = 26;
         let timeoutId: number | undefined;
         let animationFrameId: number | undefined;
         let lastFrameTime: number | undefined;
+        let cycleId = 0;
 
-        const scrollStep = (frameTime: number) => {
+        const scrollStep = (frameTime: number, activeCycleId: number) => {
+            if (activeCycleId !== cycleId) return;
             const maxScroll = scoreList.scrollHeight - scoreList.clientHeight;
             if (maxScroll < 2) {
                 animationFrameId = undefined;
@@ -190,25 +191,49 @@ function PlayerRows({
             if (scoreList.scrollTop >= maxScroll - 1) {
                 animationFrameId = undefined;
                 timeoutId = window.setTimeout(() => {
+                    if (activeCycleId !== cycleId) return;
                     scoreList.scrollTop = 0;
-                    scheduleScroll(topPauseMs);
+                    scheduleScroll(activeCycleId);
                 }, bottomPauseMs);
                 return;
             }
 
-            animationFrameId = window.requestAnimationFrame(scrollStep);
+            animationFrameId = window.requestAnimationFrame((nextFrameTime) =>
+                scrollStep(nextFrameTime, activeCycleId),
+            );
         };
 
-        const scheduleScroll = (delayMs: number) => {
+        const scheduleScroll = (activeCycleId: number) => {
             timeoutId = window.setTimeout(() => {
+                if (activeCycleId !== cycleId) return;
                 lastFrameTime = undefined;
-                animationFrameId = window.requestAnimationFrame(scrollStep);
-            }, delayMs);
+                animationFrameId = window.requestAnimationFrame((frameTime) =>
+                    scrollStep(frameTime, activeCycleId),
+                );
+            }, topPauseMs);
         };
 
-        scheduleScroll(topPauseMs);
+        const restartCycle = () => {
+            cycleId += 1;
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
+            animationFrameId = undefined;
+            lastFrameTime = undefined;
+            scoreList.scrollTop = 0;
+
+            if (scoreList.scrollHeight - scoreList.clientHeight < 2) return;
+            scheduleScroll(cycleId);
+        };
+
+        const resizeObserver = new ResizeObserver(restartCycle);
+        resizeObserver.observe(scoreList);
+        window.addEventListener('resize', restartCycle);
+        restartCycle();
 
         return () => {
+            cycleId += 1;
+            resizeObserver.disconnect();
+            window.removeEventListener('resize', restartCycle);
             if (timeoutId !== undefined) window.clearTimeout(timeoutId);
             if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
         };
@@ -244,7 +269,7 @@ function PlayerRows({
                     ref={scoreListRef}
                     className="score-list"
                     start={4}
-                    aria-label="4位以下のランキング。先頭で6秒静止した後、連続スクロールします"
+                    aria-label="4位以下のランキング。先頭で6秒静止した後、約26px毎秒で連続スクロールします"
                     tabIndex={0}
                 >
                     {rows.slice(3).map((row) => (
