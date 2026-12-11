@@ -2223,13 +2223,26 @@ textarea {
         padding: clamp(18px, 1.6vw, 42px) clamp(22px, 2.2vw, 56px);
     }
 
+    .topbar {
+        display: grid;
+        grid-template-areas: "brand hero controls";
+        grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+        align-items: stretch;
+        gap: 0 clamp(12px, 1vw, 24px);
+        padding: 0 2px;
+    }
+
     .arcade-border {
         grid-template-rows: clamp(120px, 15vh, 220px) minmax(0, 1fr);
         gap: clamp(8px, 0.8vh, 16px) clamp(20px, 1.4vw, 40px);
     }
 
     .brand-group {
-        width: min(36vw, calc(50% - 190px));
+        position: static;
+        z-index: auto;
+        grid-area: brand;
+        width: min(100%, 36vw, 560px);
+        max-width: 100%;
         gap: clamp(5px, 0.6vh, 10px);
     }
 
@@ -2261,12 +2274,34 @@ textarea {
         height: clamp(21px, 1.6vw, 32px);
     }
 
+    .topbar-controls {
+        position: static;
+        grid-area: controls;
+        align-self: center;
+        justify-self: end;
+    }
+
+    .poster-heading {
+        position: static;
+        z-index: auto;
+        inset: auto;
+        grid-area: hero;
+        width: auto;
+        min-width: 0;
+        align-self: stretch;
+        justify-self: center;
+        margin: 0;
+        padding: 0 clamp(10px, 1vw, 24px);
+    }
+
     .poster-kicker {
         font-size: clamp(12px, 0.8vw, 18px);
+        white-space: nowrap;
     }
 
     .poster-heading h1 {
         font-size: clamp(64px, 7vh, 108px);
+        white-space: nowrap;
     }
 
     .poster-date {
