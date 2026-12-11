@@ -2216,3 +2216,225 @@ textarea {
     align-self: start;
     margin: 0 1px 3px;
 }
+
+/* Let the arcade content grow on large displays instead of leaving unused space. */
+@media (min-width: 1280px) and (min-height: 760px) {
+    .arcade {
+        padding: clamp(18px, 1.6vw, 42px) clamp(22px, 2.2vw, 56px);
+    }
+
+    .arcade-border {
+        grid-template-rows: clamp(120px, 15vh, 220px) minmax(0, 1fr);
+        gap: clamp(8px, 0.8vh, 16px) clamp(20px, 1.4vw, 40px);
+    }
+
+    .brand-group {
+        width: min(36vw, calc(50% - 190px));
+        gap: clamp(5px, 0.6vh, 10px);
+    }
+
+    .brand-unofficial {
+        font-size: clamp(10px, 0.8vw, 18px);
+    }
+
+    .datadog-logo,
+    .minecraft-logo {
+        height: clamp(44px, 6vh, 82px);
+        max-width: calc((100% - 48px) / 2);
+    }
+
+    .brand-x {
+        font-size: clamp(19px, 1.6vw, 32px);
+    }
+
+    .brand-minecraft {
+        font-size: clamp(22px, 2.2vw, 38px);
+    }
+
+    .settings-button {
+        width: clamp(38px, 3.2vw, 56px);
+        height: clamp(38px, 3.2vw, 56px);
+    }
+
+    .settings-button svg {
+        width: clamp(21px, 1.6vw, 32px);
+        height: clamp(21px, 1.6vw, 32px);
+    }
+
+    .poster-kicker {
+        font-size: clamp(12px, 0.8vw, 18px);
+    }
+
+    .poster-heading h1 {
+        font-size: clamp(64px, 7vh, 108px);
+    }
+
+    .poster-date {
+        font-size: clamp(10px, 0.65vw, 15px);
+    }
+
+    .scoreboard {
+        padding: clamp(16px, 1.7vw, 42px) clamp(20px, 2.2vw, 52px) clamp(14px, 1.2vw, 28px);
+    }
+
+    .panel-heading {
+        padding-bottom: clamp(8px, 0.8vh, 16px);
+    }
+
+    .panel-eyebrow {
+        font-size: clamp(10px, 0.7vw, 15px);
+    }
+
+    .panel-heading h2 {
+        font-size: clamp(20px, 1.55vw, 34px);
+    }
+
+    .live-indicator {
+        gap: clamp(7px, 0.6vw, 12px);
+        font-size: clamp(10px, 0.65vw, 14px);
+    }
+
+    .live-dot,
+    .archive-dot {
+        width: clamp(7px, 0.55vw, 12px);
+        height: clamp(7px, 0.55vw, 12px);
+    }
+
+    .podium {
+        width: 100%;
+        gap: clamp(12px, 1.5vw, 36px);
+        margin-top: clamp(4px, 0.7vh, 12px);
+    }
+
+    .podium-medal {
+        min-height: clamp(34px, 4vh, 60px);
+        font-size: clamp(32px, 3.6vh, 56px);
+    }
+
+    .podium-player {
+        font-size: clamp(18px, 1.25vw, 28px);
+    }
+
+    .podium-score {
+        font-size: clamp(24px, 1.9vw, 42px);
+    }
+
+    .podium-base {
+        max-width: none;
+        font-size: clamp(18px, 1.2vw, 28px);
+    }
+
+    .podium-rank-1 .podium-base {
+        height: clamp(70px, 6.5vh, 100px);
+    }
+
+    .podium-rank-2 .podium-base {
+        height: clamp(52px, 5vh, 78px);
+    }
+
+    .podium-rank-3 .podium-base {
+        height: clamp(42px, 4vh, 64px);
+    }
+
+    .source-stack--podium {
+        width: min(100%, clamp(220px, 20vw, 420px));
+        height: clamp(9px, 0.8vh, 14px);
+    }
+
+    .score-list {
+        width: 100%;
+        max-width: none;
+    }
+
+    .score-row {
+        min-height: clamp(34px, 3.6vh, 56px);
+        grid-template-columns: clamp(36px, 2.5vw, 56px) minmax(0, 1fr) auto;
+        gap: clamp(8px, 0.8vw, 16px);
+        padding: clamp(2px, 0.3vh, 5px) clamp(8px, 0.8vw, 16px);
+    }
+
+    .lower-rank {
+        font-size: clamp(13px, 0.8vw, 18px);
+    }
+
+    .lower-player,
+    .lower-score {
+        font-size: clamp(16px, 1.15vw, 24px);
+    }
+
+    .score-list .source-stack--row {
+        height: clamp(6px, 0.55vh, 10px);
+    }
+
+    .score-legend {
+        gap: clamp(10px, 1vw, 20px);
+        margin-top: clamp(7px, 0.7vh, 12px);
+        font-size: clamp(15px, 1vw, 21px);
+    }
+
+    .score-legend i {
+        width: clamp(12px, 0.8vw, 18px);
+        height: clamp(12px, 0.8vw, 18px);
+    }
+
+    .section-title {
+        min-height: clamp(29px, 3.5vh, 50px);
+    }
+
+    .section-title > span {
+        font-size: clamp(9px, 0.7vw, 14px);
+    }
+
+    .section-title h2 {
+        font-size: clamp(20px, 1.45vw, 32px);
+    }
+
+    .category-grid {
+        gap: clamp(6px, 0.7vw, 14px);
+    }
+
+    .mini-card {
+        gap: clamp(8px, 0.8vw, 16px);
+        padding: clamp(6px, 0.8vh, 12px) clamp(9px, 0.9vw, 20px);
+    }
+
+    .mini-icon {
+        width: clamp(44px, 4.4vh, 72px);
+        height: clamp(44px, 4.4vh, 72px);
+        flex-basis: clamp(44px, 4.4vh, 72px);
+        font-size: clamp(28px, 2.1vw, 44px);
+    }
+
+    .mini-card-heading small {
+        font-size: clamp(8px, 0.65vw, 14px);
+    }
+
+    .mini-card-heading h3 {
+        font-size: clamp(16px, 1.25vw, 26px);
+    }
+
+    .mini-list {
+        gap: clamp(2px, 0.4vh, 6px);
+    }
+
+    .mini-list li {
+        grid-template-columns: clamp(23px, 1.7vw, 36px) minmax(0, 1fr) auto;
+        gap: clamp(5px, 0.5vw, 10px);
+        font-size: clamp(13px, 0.9vw, 20px);
+        line-height: 1.2;
+    }
+
+    .mini-rank {
+        font-size: clamp(11px, 0.75vw, 16px);
+    }
+
+    .mini-player,
+    .mini-list strong {
+        font-size: clamp(13px, 0.95vw, 21px);
+    }
+
+    .mini-empty {
+        margin-left: clamp(35px, 3vw, 56px);
+        font-size: clamp(12px, 0.85vw, 18px);
+    }
+}
