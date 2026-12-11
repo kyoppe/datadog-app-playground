@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { getLeaderboardRangeData } from './leaderboard.backend';
 import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
+import { advanceScrollPosition, getScrollOverflow } from './score-scroll.logic.mjs';
 import datadogLogo from './assets/datadog-logo-horizontal-white.svg';
 import './app.css';
 import './leaderboard.css';
@@ -158,6 +159,95 @@ function PlayerRows({
         sources?: Record<string, number>;
     }>;
 }) {
+    const scoreListRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const scoreList = scoreListRef.current;
+        if (!scoreList) return;
+        const scoreContent = scoreList.querySelector<HTMLOListElement>('.score-list');
+
+        const topPauseMs = 6000;
+        const bottomPauseMs = 5000;
+        const pixelsPerSecond = 26;
+        let timeoutId: number | undefined;
+        let animationFrameId: number | undefined;
+        let lastFrameTime: number | undefined;
+        let logicalScrollTop = 0;
+        let cycleId = 0;
+
+        const scrollStep = (frameTime: number, activeCycleId: number) => {
+            if (activeCycleId !== cycleId) return;
+            const maxScroll = getScrollOverflow(scoreList.scrollHeight, scoreList.clientHeight);
+            if (maxScroll < 2) {
+                animationFrameId = undefined;
+                return;
+            }
+
+            if (lastFrameTime === undefined) lastFrameTime = frameTime;
+            const elapsedMs = Math.min(frameTime - lastFrameTime, 50);
+            lastFrameTime = frameTime;
+            logicalScrollTop = advanceScrollPosition(
+                logicalScrollTop,
+                elapsedMs,
+                pixelsPerSecond,
+                maxScroll,
+            );
+            scoreList.scrollTop = logicalScrollTop;
+
+            if (logicalScrollTop >= maxScroll - 1) {
+                animationFrameId = undefined;
+                timeoutId = window.setTimeout(() => {
+                    if (activeCycleId !== cycleId) return;
+                    logicalScrollTop = 0;
+                    scoreList.scrollTop = 0;
+                    scheduleScroll(activeCycleId);
+                }, bottomPauseMs);
+                return;
+            }
+
+            animationFrameId = window.requestAnimationFrame((nextFrameTime) =>
+                scrollStep(nextFrameTime, activeCycleId),
+            );
+        };
+
+        const scheduleScroll = (activeCycleId: number) => {
+            timeoutId = window.setTimeout(() => {
+                if (activeCycleId !== cycleId) return;
+                lastFrameTime = undefined;
+                animationFrameId = window.requestAnimationFrame((frameTime) =>
+                    scrollStep(frameTime, activeCycleId),
+                );
+            }, topPauseMs);
+        };
+
+        const restartCycle = () => {
+            cycleId += 1;
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
+            animationFrameId = undefined;
+            lastFrameTime = undefined;
+            logicalScrollTop = 0;
+            scoreList.scrollTop = 0;
+
+            if (getScrollOverflow(scoreList.scrollHeight, scoreList.clientHeight) < 2) return;
+            scheduleScroll(cycleId);
+        };
+
+        const resizeObserver = new ResizeObserver(restartCycle);
+        resizeObserver.observe(scoreList);
+        if (scoreContent) resizeObserver.observe(scoreContent);
+        window.addEventListener('resize', restartCycle);
+        restartCycle();
+
+        return () => {
+            cycleId += 1;
+            resizeObserver.disconnect();
+            window.removeEventListener('resize', restartCycle);
+            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            if (animationFrameId !== undefined) window.cancelAnimationFrame(animationFrameId);
+        };
+    }, [rows]);
+
     if (rows.length === 0) {
         return (
             <div className="empty-board">
@@ -184,16 +274,24 @@ function PlayerRows({
                 ))}
             </ol>
             {rows.length > 3 && (
-                <ol className="score-list" start={4}>
-                    {rows.slice(3).map((row) => (
-                        <li className="score-row" key={`${row.player}:${row.session}`}>
-                            <span className="lower-rank">{row.rank}.</span>
-                            <span className="lower-player">{row.label}</span>
-                            <strong className="lower-score">{formatScore(row.score)}</strong>
-                            <ScoreBreakdown sources={row.sources} score={row.score} variant="row" />
-                        </li>
-                    ))}
-                </ol>
+                <div
+                    ref={scoreListRef}
+                    className="score-list-viewport"
+                    aria-label="4位以下のランキング。先頭で6秒静止した後、約26px毎秒で連続スクロールします"
+                    role="region"
+                    tabIndex={0}
+                >
+                    <ol className="score-list" start={4}>
+                        {rows.slice(3).map((row) => (
+                            <li className="score-row" key={`${row.player}:${row.session}`}>
+                                <span className="lower-rank">{row.rank}.</span>
+                                <span className="lower-player">{row.label}</span>
+                                <strong className="lower-score">{formatScore(row.score)}</strong>
+                                <ScoreBreakdown sources={row.sources} score={row.score} variant="row" />
+                            </li>
+                        ))}
+                    </ol>
+                </div>
             )}
         </>
     );

@@ -230,7 +230,7 @@ export function buildLeaderboard(mainSeries, diamondSeries, obsidianSeries, excl
     }
 
     return {
-        rows: allRows.slice(0, 10),
+        rows: allRows,
         sourceLeaders,
         diamondLeaders: specialLeaders(diamondSeries, excluded, labels),
         obsidianLeaders: specialLeaders(obsidianSeries, excluded, labels),

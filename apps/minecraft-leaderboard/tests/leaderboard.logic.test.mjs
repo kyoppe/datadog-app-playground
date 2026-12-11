@@ -11,6 +11,26 @@ import {
     shiftDateValue,
     todayInJst,
 } from '../src/leaderboard.logic.mjs';
+import { advanceScrollPosition, getScrollOverflow } from '../src/score-scroll.logic.mjs';
+
+test('scroll overflow follows the rendered content and viewport heights', () => {
+    assert.equal(getScrollOverflow(203, 203), 0);
+    assert.equal(getScrollOverflow(406, 203), 203);
+    assert.equal(getScrollOverflow(180, 203), 0);
+    assert.equal(getScrollOverflow(Number.NaN, 203), 0);
+});
+
+test('scroll position accumulates subpixel frame movement before DOM rounding', () => {
+    let logicalPosition = 0;
+    let renderedPosition = 0;
+
+    for (let frame = 0; frame < 60; frame += 1) {
+        logicalPosition = advanceScrollPosition(logicalPosition, 16, 26, 500);
+        renderedPosition = Math.round(logicalPosition);
+    }
+
+    assert.equal(renderedPosition, 25);
+});
 
 test('daily selector uses the Tokyo calendar day', () => {
     assert.equal(todayInJst(new Date('2026-12-10T16:00:00.000Z')), '2026-12-11');
@@ -108,6 +128,28 @@ test('leaderboard ranks each player round and excludes configured names', () => 
     assert.equal(result.diamondLeaders[0].label, 'Aoi #1');
     assert.equal(result.diamondLeaders[0].score, 2);
     assert.equal(result.obsidianLeaders[0].label, 'Aoi #2');
+});
+
+test('leaderboard keeps ranks beyond the initial top ten for scrolling', () => {
+    const mainSeries = Array.from({ length: 12 }, (_, index) => ({
+        tags: {
+            player: `Player${String(index + 1).padStart(2, '0')}`,
+            session: 's1',
+            source: 'mining',
+        },
+        points: [[100, 100 - index]],
+    }));
+
+    const result = buildLeaderboard(mainSeries, [], []);
+
+    assert.equal(result.rows.length, 12);
+    assert.deepEqual(
+        result.rows.slice(-2).map(({ label, score, rank }) => ({ label, score, rank })),
+        [
+            { label: 'Player11', score: 90, rank: 11 },
+            { label: 'Player12', score: 89, rank: 12 },
+        ],
+    );
 });
 
 test('source leader cards use their dedicated category query series', () => {

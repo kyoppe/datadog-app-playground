@@ -457,6 +457,7 @@ textarea {
 
 .score-list {
     display: grid;
+    width: min(100%, 820px);
     grid-auto-flow: column;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(4, auto);
@@ -464,6 +465,10 @@ textarea {
     margin: 13px auto 2px;
     padding: 0;
     list-style: none;
+}
+
+.score-list-viewport::-webkit-scrollbar {
+    display: none;
 }
 
 .score-row {
@@ -610,6 +615,8 @@ textarea {
     width: 30px;
     height: 30px;
     flex-basis: 30px;
+    flex-shrink: 0;
+    font-size: 30px;
     border-color: color-mix(in srgb, var(--accent), transparent 55%);
     border-radius: 8px;
     background: color-mix(in srgb, var(--accent), #101015 84%);
@@ -655,6 +662,44 @@ textarea {
     color: #716b7d;
     font-family: inherit;
     font-size: 10px;
+}
+
+@media (min-width: 800px) {
+    .mini-card {
+        display: grid;
+        grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+        grid-template-rows: minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+    }
+
+    .mini-card-heading {
+        min-width: 0;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+    }
+
+    .mini-list {
+        min-width: 0;
+        align-content: center;
+        gap: 4px;
+        margin: 0;
+    }
+
+    .mini-list li {
+        grid-template-columns: 22px minmax(0, 1fr) auto;
+        gap: 5px;
+        font-size: 12px;
+    }
+
+    .mini-list strong {
+        font-size: 12px;
+    }
+
+    .mini-empty {
+        margin: 0;
+    }
 }
 
 .board-footer {
@@ -1000,10 +1045,10 @@ textarea {
     }
 
     .mini-icon {
-        width: 27px;
-        height: 27px;
-        flex-basis: 27px;
-        font-size: 16px;
+        width: 54px;
+        height: 54px;
+        flex-basis: 54px;
+        font-size: 32px;
     }
 
     .mini-card-heading h3 {
@@ -1370,15 +1415,20 @@ textarea {
         height: 34px;
     }
 
-    .score-list {
+    .score-list-viewport {
         min-height: 0;
-        flex: 1 1 auto;
+        flex: 1 1 0px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    .score-list {
         grid-auto-flow: row;
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: none;
         gap: 0;
-        margin: 6px 0 0;
-        overflow: hidden;
+        margin: 6px auto 0;
     }
 
     .score-row {
@@ -1472,9 +1522,11 @@ textarea {
     .mini-card {
         display: grid;
         min-height: 0;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+        grid-template-rows: minmax(0, 1fr);
         align-content: center;
-        padding: 6px 12px 5px;
+        gap: 8px;
+        padding: 5px 9px;
         border-color: #34303a;
         border-top: 2px solid var(--accent);
         border-radius: 8px;
@@ -1484,18 +1536,18 @@ textarea {
 
     .mini-card-heading {
         min-width: 0;
-        gap: 9px;
-        padding: 0 0 4px;
+        gap: 6px;
+        padding: 0;
         border: 0;
     }
 
     .mini-icon {
-        width: 26px;
-        height: 26px;
-        flex-basis: 26px;
+        width: 44px;
+        height: 44px;
+        flex-basis: 44px;
         border-radius: 6px;
         background: color-mix(in srgb, var(--accent), #101015 82%);
-        font-size: 16px;
+        font-size: 28px;
     }
 
     .mini-card-heading small {
@@ -1514,7 +1566,7 @@ textarea {
     .mini-list {
         min-height: 0;
         gap: 2px;
-        margin: 1px 0 0 35px;
+        margin: 0;
         overflow: hidden;
     }
 
@@ -1814,10 +1866,6 @@ textarea {
         padding: 1px 5px;
     }
 
-    .score-row:nth-child(n + 5) {
-        display: none;
-    }
-
     .lower-rank {
         font-size: 11px;
     }
@@ -1863,7 +1911,7 @@ textarea {
     }
 
     .mini-card {
-        grid-template-columns: minmax(0, 1fr) minmax(132px, 0.82fr);
+        grid-template-columns: minmax(0, 0.78fr) minmax(132px, 1.22fr);
         grid-template-rows: minmax(0, 1fr);
         align-items: center;
         padding: 2px 7px;
@@ -1875,10 +1923,10 @@ textarea {
     }
 
     .mini-icon {
-        width: 20px;
-        height: 20px;
-        flex-basis: 20px;
-        font-size: 13px;
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+        font-size: 26px;
     }
 
     .mini-card-heading small {
@@ -1898,10 +1946,6 @@ textarea {
         gap: 2px;
         font-size: 12px;
         line-height: 1;
-    }
-
-    .mini-list li:nth-child(n + 3) {
-        display: none;
     }
 
     .mini-player,
