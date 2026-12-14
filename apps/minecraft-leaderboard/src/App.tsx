@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
-import { getLeaderboardRangeData } from './leaderboard.backend';
+import { getLeaderboardRangeData, getScoreProgressionRangeData } from './leaderboard.backend';
 import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
 import { advanceScrollPosition, getScrollOverflow } from './score-scroll.logic.mjs';
+import { ProgressionChart, ProgressionPlayerList } from './ScoreProgression';
 import datadogLogo from './assets/datadog-logo-horizontal-white.svg';
 import './app.css';
 import './leaderboard.css';
@@ -11,9 +12,18 @@ import './leaderboard.css';
 type TagFilter = { key: string; value: string };
 type Settings = { filters: TagFilter[]; excludedPlayerNames: string[] };
 type DateRange = { fromDate: string; toDate: string };
+type DisplayMode = 'auto' | 'scores' | 'progression';
+type BoardView = Exclude<DisplayMode, 'auto'>;
 
 const SETTINGS_KEY = 'minecraft-leaderboard:settings:v1';
 const DURATION_KEY = 'minecraft-leaderboard:game-duration:v1';
+const DISPLAY_MODE_KEY = 'minecraft-leaderboard:display-mode:v1';
+const AUTO_SWITCH_MS = 30_000;
+const DISPLAY_MODES: Array<{ key: DisplayMode; label: string }> = [
+    { key: 'auto', label: 'オート' },
+    { key: 'scores', label: 'ハイスコア' },
+    { key: 'progression', label: 'スコア推移' },
+];
 const MINECRAFT_LOGO_URL =
     'https://raw.githubusercontent.com/Mojang/web-theme-bootstrap/92d9913110cf79db5813e6335f97c6dc689854ee/assets/svg/logos/minecraft.svg';
 const DEFAULT_SETTINGS: Settings = {
@@ -58,6 +68,15 @@ function readSettings(): Settings {
         };
     } catch {
         return DEFAULT_SETTINGS;
+    }
+}
+
+function readDisplayMode(): DisplayMode {
+    try {
+        const saved = window.localStorage.getItem(DISPLAY_MODE_KEY);
+        return saved === 'scores' || saved === 'progression' ? saved : 'auto';
+    } catch {
+        return 'auto';
     }
 }
 
@@ -341,6 +360,7 @@ function SettingsDialog({
     range,
     rangePreset,
     gameDuration,
+    displayMode,
     today,
     onClose,
     onSave,
@@ -349,15 +369,23 @@ function SettingsDialog({
     range: DateRange;
     rangePreset: string;
     gameDuration: string;
+    displayMode: DisplayMode;
     today: string;
     onClose: () => void;
-    onSave: (settings: Settings, range: DateRange, rangePreset: string, gameDuration: string) => void;
+    onSave: (
+        settings: Settings,
+        range: DateRange,
+        rangePreset: string,
+        gameDuration: string,
+        displayMode: DisplayMode,
+    ) => void;
 }) {
     const [filters, setFilters] = useState(() => settings.filters.map((filter) => ({ ...filter })));
     const [excludedText, setExcludedText] = useState(settings.excludedPlayerNames.join('\n'));
     const [draftRange, setDraftRange] = useState(range);
     const [draftRangePreset, setDraftRangePreset] = useState(rangePreset);
     const [draftDuration, setDraftDuration] = useState(gameDuration);
+    const [draftDisplayMode, setDraftDisplayMode] = useState(displayMode);
 
     const applyPreset = (preset: string) => {
         setDraftRange(presetDateRange(preset));
@@ -399,7 +427,7 @@ function SettingsDialog({
                 .split(/[\n,]/)
                 .map((player) => player.trim())
                 .filter(Boolean),
-        }, draftRange, draftRangePreset, draftDuration);
+        }, draftRange, draftRangePreset, draftDuration, draftDisplayMode);
     };
 
     return (
@@ -414,6 +442,24 @@ function SettingsDialog({
                         ×
                     </button>
                 </div>
+
+                <label className="field-label">表示モード</label>
+                <div className="segmented-control control-duration control-display-mode" role="group" aria-label="表示モード">
+                    {DISPLAY_MODES.map((mode) => (
+                        <button
+                            type="button"
+                            key={mode.key}
+                            className={draftDisplayMode === mode.key ? 'selected' : ''}
+                            aria-pressed={draftDisplayMode === mode.key}
+                            onClick={() => setDraftDisplayMode(mode.key)}
+                        >
+                            {mode.label}
+                        </button>
+                    ))}
+                </div>
+                <p className="field-help display-mode-help">
+                    オートはハイスコアとスコア推移を30秒ごとに切り替えます。
+                </p>
 
                 <label className="field-label">試合時間</label>
                 <div className="segmented-control control-duration" role="group" aria-label="試合時間">
@@ -548,11 +594,30 @@ function App() {
         }
     });
     const [settings, setSettings] = useState(readSettings);
+    const [displayMode, setDisplayMode] = useState(readDisplayMode);
+    const [autoCycle, setAutoCycle] = useState<{ view: BoardView; tick: number }>({
+        view: 'scores',
+        tick: 0,
+    });
+    const [selectedRoundKey, setSelectedRoundKey] = useState<string | null>(null);
+    const [hoverRoundKey, setHoverRoundKey] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [minecraftLogoFailed, setMinecraftLogoFailed] = useState(false);
     const [notice, setNotice] = useState('');
     const today = todayInJst();
     const dateLabel = useMemo(() => formatRange(range), [range]);
+    const activeView: BoardView = displayMode === 'auto' ? autoCycle.view : displayMode;
+
+    useEffect(() => {
+        if (displayMode !== 'auto') return;
+        const timeoutId = window.setTimeout(() => {
+            setAutoCycle((current) => ({
+                view: current.view === 'scores' ? 'progression' : 'scores',
+                tick: current.tick + 1,
+            }));
+        }, AUTO_SWITCH_MS);
+        return () => window.clearTimeout(timeoutId);
+    }, [displayMode, autoCycle.tick]);
 
     const leaderboard = useQuery({
         queryKey: ['minecraft-leaderboard', range, gameDuration, settings],
@@ -568,7 +633,31 @@ function App() {
         retry: false,
     });
 
+    const progression = useQuery({
+        queryKey: ['minecraft-score-progression', range, gameDuration, settings],
+        queryFn: () =>
+            getScoreProgressionRangeData(
+                range.fromDate,
+                range.toDate,
+                gameDuration,
+                settings.filters,
+                settings.excludedPlayerNames,
+            ),
+        enabled: displayMode !== 'scores',
+        refetchInterval: range.toDate === today ? 60_000 : false,
+        retry: false,
+    });
+
     const data = leaderboard.data;
+    const progressionData = progression.data;
+    const progressionLines = progressionData?.error ? [] : progressionData?.lines ?? [];
+
+    const selectRound = (key: string | null) => {
+        setSelectedRoundKey(key);
+        if (displayMode === 'auto') {
+            setAutoCycle((current) => ({ view: current.view, tick: current.tick + 1 }));
+        }
+    };
     const categories = data?.sourceLeaders ?? {};
     const hasOtherSource = data?.rows.some((row) => {
         const knownTotal = SOURCES.reduce(
@@ -583,6 +672,7 @@ function App() {
         nextRange: DateRange,
         nextRangePreset: string,
         nextDuration: string,
+        nextDisplayMode: DisplayMode,
     ) => {
         const cleaned = {
             ...next,
@@ -592,11 +682,16 @@ function App() {
         setRange(nextRange);
         setRangePreset(nextRangePreset);
         setGameDuration(nextDuration);
+        if (nextDisplayMode !== displayMode) {
+            setDisplayMode(nextDisplayMode);
+            setAutoCycle((current) => ({ view: 'scores', tick: current.tick + 1 }));
+        }
         setSettingsOpen(false);
         const settingsSaved = saveSettings(cleaned);
         let durationSaved = true;
         try {
             window.localStorage.setItem(DURATION_KEY, nextDuration);
+            window.localStorage.setItem(DISPLAY_MODE_KEY, nextDisplayMode);
         } catch {
             durationSaved = false;
         }
@@ -650,19 +745,62 @@ function App() {
                     </div>
                 </header>
 
-                <section className="scoreboard panel">
+                <section
+                    className={`scoreboard panel scoreboard--${activeView} ${displayMode === 'auto' ? 'scoreboard--auto' : ''}`}
+                >
                     <div className="panel-heading">
+                        {displayMode === 'auto' && (
+                            <div className="view-cycle" aria-label={`オート切替中: ${activeView === 'scores' ? 'ハイスコア' : 'スコア推移'}`}>
+                                <span>AUTO</span>
+                                <i className={activeView === 'scores' ? 'on' : ''} />
+                                <i className={activeView === 'progression' ? 'on' : ''} />
+                            </div>
+                        )}
                         <div>
-                            <span className="panel-eyebrow">BEST ROUND · {gameDuration} MIN · {dateLabel}</span>
-                            <h2>OVERALL HIGH SCORES</h2>
+                            <span className="panel-eyebrow">
+                                {activeView === 'scores'
+                                    ? `BEST ROUND · ${gameDuration} MIN · ${dateLabel}`
+                                    : `ROUND REPLAY · 0-${gameDuration} MIN · ${dateLabel}`}
+                            </span>
+                            <h2>{activeView === 'scores' ? 'OVERALL HIGH SCORES' : 'SCORE PROGRESSION'}</h2>
                         </div>
                         <div className="live-indicator">
                             <span className={range.toDate === today ? 'live-dot' : 'archive-dot'} />
                             {range.toDate === today ? 'LIVE' : 'ARCHIVE'}
                         </div>
+                        {displayMode === 'auto' && (
+                            <span
+                                key={autoCycle.tick}
+                                className="view-cycle-progress"
+                                style={{ animationDuration: `${AUTO_SWITCH_MS}ms` }}
+                                aria-hidden="true"
+                            />
+                        )}
                     </div>
 
-                    {leaderboard.isLoading ? (
+                    {activeView === 'progression' ? (
+                        progression.isLoading ? (
+                            <div className="loading-board">
+                                <span className="loading-block" />
+                                <span>スコア推移を読み込み中...</span>
+                            </div>
+                        ) : progressionData?.error ? (
+                            <div className="error-board">
+                                <strong>スコア推移を読み込めませんでした</strong>
+                                <span>{progressionData.error}</span>
+                                <button type="button" className="text-button" onClick={() => void progression.refetch()}>
+                                    再読み込み
+                                </button>
+                            </div>
+                        ) : (
+                            <ProgressionChart
+                                lines={progressionLines}
+                                durationSeconds={progressionData?.durationSeconds ?? Number(gameDuration) * 60}
+                                selectedKey={selectedRoundKey}
+                                hoverKey={hoverRoundKey}
+                            />
+                        )
+                    ) : leaderboard.isLoading ? (
                         <div className="loading-board">
                             <span className="loading-block" />
                             <span>メトリクスを読み込み中...</span>
@@ -679,7 +817,7 @@ function App() {
                         <PlayerRows rows={data?.rows ?? []} />
                     )}
 
-                    {data?.rows.length ? (
+                    {activeView === 'scores' && data?.rows.length ? (
                         <div className="score-legend">
                             {SOURCES.map(({ key, label, color }) => (
                                 <span key={key}>
@@ -698,38 +836,49 @@ function App() {
                     ) : null}
                 </section>
 
-                <section className="category-section">
-                    <div className="section-title">
-                        <span>THE SPECIALISTS</span>
-                        <h2>カテゴリ別ハイスコア</h2>
-                    </div>
-                    <div className="category-grid">
-                        {CATEGORY_CARDS.map((category, index) => (
+                {activeView === 'progression' ? (
+                    <ProgressionPlayerList
+                        lines={progressionLines}
+                        omittedRounds={progressionData?.error ? 0 : progressionData?.omittedRounds ?? 0}
+                        selectedKey={selectedRoundKey}
+                        loading={progression.isLoading}
+                        onSelect={selectRound}
+                        onHover={setHoverRoundKey}
+                    />
+                ) : (
+                    <section className="category-section">
+                        <div className="section-title">
+                            <span>THE SPECIALISTS</span>
+                            <h2>カテゴリ別ハイスコア</h2>
+                        </div>
+                        <div className="category-grid">
+                            {CATEGORY_CARDS.map((category, index) => (
+                                <LeaderCard
+                                    key={category.key}
+                                    title={category.title}
+                                    subtitle={category.subtitle}
+                                    icon={category.icon}
+                                    rows={categories[category.key] ?? []}
+                                    accent={['#b76c3e', '#668348', '#c39835', '#587e9b'][index]}
+                                />
+                            ))}
                             <LeaderCard
-                                key={category.key}
-                                title={category.title}
-                                subtitle={category.subtitle}
-                                icon={category.icon}
-                                rows={categories[category.key] ?? []}
-                                accent={['#b76c3e', '#668348', '#c39835', '#587e9b'][index]}
+                                title="ダイヤモンドハンター"
+                                subtitle="DIAMOND ORE"
+                                icon="◆"
+                                rows={data?.diamondLeaders ?? []}
+                                accent="#47a6ad"
                             />
-                        ))}
-                        <LeaderCard
-                            title="ダイヤモンドハンター"
-                            subtitle="DIAMOND ORE"
-                            icon="◆"
-                            rows={data?.diamondLeaders ?? []}
-                            accent="#47a6ad"
-                        />
-                        <LeaderCard
-                            title="黒曜石ハンター"
-                            subtitle="OBSIDIAN"
-                            icon="⬟"
-                            rows={data?.obsidianLeaders ?? []}
-                            accent="#8170a0"
-                        />
-                    </div>
-                </section>
+                            <LeaderCard
+                                title="黒曜石ハンター"
+                                subtitle="OBSIDIAN"
+                                icon="⬟"
+                                rows={data?.obsidianLeaders ?? []}
+                                accent="#8170a0"
+                            />
+                        </div>
+                    </section>
+                )}
 
             </div>
 
@@ -740,6 +889,7 @@ function App() {
                     range={range}
                     rangePreset={rangePreset}
                     gameDuration={gameDuration}
+                    displayMode={displayMode}
                     today={today}
                     onClose={() => setSettingsOpen(false)}
                     onSave={applySettings}

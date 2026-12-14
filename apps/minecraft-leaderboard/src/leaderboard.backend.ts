@@ -6,6 +6,14 @@ import {
     type LeaderboardData,
     type MetricSeries,
 } from './leaderboard.logic.mjs';
+import {
+    buildProgressionLines,
+    FINE_ROLLUP_SECONDS,
+    MAX_PROGRESSION_LINES,
+    planProgressionWindows,
+    rankProgressionSessions,
+    type ProgressionLine,
+} from './progression.logic.mjs';
 
 type TagFilter = {
     key: string;
@@ -257,6 +265,120 @@ export async function getLeaderboardRangeData(
         };
     } catch (error) {
         return emptyResult(
+            fromDate,
+            toDate,
+            gameDuration,
+            error instanceof Error ? error.message : 'Datadogメトリクスを取得できませんでした。',
+        );
+    }
+}
+
+type ProgressionResult = {
+    fromDate: string;
+    toDate: string;
+    gameDuration: string;
+    durationSeconds: number;
+    lines: ProgressionLine[];
+    totalRounds: number;
+    omittedRounds: number;
+    error: string | null;
+};
+
+function emptyProgression(
+    fromDate: string,
+    toDate: string,
+    gameDuration: string,
+    error: string | null,
+): ProgressionResult {
+    return {
+        fromDate,
+        toDate,
+        gameDuration,
+        durationSeconds: gameDuration === '5' ? 300 : 180,
+        lines: [],
+        totalRounds: 0,
+        omittedRounds: 0,
+        error,
+    };
+}
+
+/**
+ * Score progression for the same period, game length and tag conditions as the
+ * leaderboard. Each round is aligned to its own start (0 to 3 or 5 minutes).
+ */
+export async function getScoreProgressionRangeData(
+    fromDate: string,
+    toDate: string,
+    gameDuration: string,
+    filters: unknown,
+    excludedPlayerNames: unknown,
+): Promise<ProgressionResult> {
+    const window = jstDateRangeWindow(fromDate, toDate);
+    if (!window) {
+        return emptyProgression(
+            fromDate,
+            toDate,
+            gameDuration,
+            '期間はJSTの日付で指定してください。未来日や365日を超える範囲は選べません。',
+        );
+    }
+    if (gameDuration !== '3' && gameDuration !== '5') {
+        return emptyProgression(fromDate, toDate, gameDuration, '試合時間は3分または5分を指定してください。');
+    }
+
+    const coarseRollupSeconds = rollupSecondsForRange(window.from, window.to);
+    if (!coarseRollupSeconds) {
+        return emptyProgression(fromDate, toDate, gameDuration, 'メトリクスを取得する期間が無効です。');
+    }
+
+    const safeFilters = normalizeFilters(filters).filter((filter) => filter.key !== 'game_duration');
+    const excluded = normalizeExcludedPlayers(excludedPlayerNames);
+    const durationSeconds = Number(gameDuration) * 60;
+
+    try {
+        const coarseSeries = await runMetricQuery(
+            makeQuery(safeFilters, excluded, gameDuration, 'player,session', coarseRollupSeconds),
+            window.from,
+            window.to,
+        );
+        const ranked = rankProgressionSessions(coarseSeries, excluded);
+        const candidates = ranked.slice(0, MAX_PROGRESSION_LINES);
+        const windows = planProgressionWindows(candidates, {
+            coarseRollupSeconds,
+            durationSeconds,
+            rangeFromMs: Date.parse(window.from),
+            rangeToMs: Date.parse(window.to),
+        });
+        const windowKeys = new Set(windows.flatMap((item) => item.keys));
+        const plotted = candidates.filter((session) => windowKeys.has(session.key));
+
+        const fineSeries = (
+            await Promise.all(
+                windows.map((item) =>
+                    runMetricQuery(
+                        makeQuery(
+                            safeFilters,
+                            excluded,
+                            gameDuration,
+                            'player,session',
+                            FINE_ROLLUP_SECONDS,
+                        ),
+                        new Date(item.from).toISOString(),
+                        new Date(item.to).toISOString(),
+                    ),
+                ),
+            )
+        ).flat();
+
+        const lines = buildProgressionLines(plotted, fineSeries, { durationSeconds });
+        return {
+            ...emptyProgression(fromDate, toDate, gameDuration, null),
+            lines,
+            totalRounds: ranked.length,
+            omittedRounds: Math.max(0, ranked.length - lines.length),
+        };
+    } catch (error) {
+        return emptyProgression(
             fromDate,
             toDate,
             gameDuration,
