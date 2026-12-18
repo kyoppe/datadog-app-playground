@@ -2,7 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { getLeaderboardRangeData, getScoreProgressionRangeData } from './leaderboard.backend';
-import { presetDateRange, shiftDateValue, todayInJst } from './leaderboard.logic.mjs';
+import {
+    presetDateRange,
+    resolveDateRangePreference,
+    shiftDateValue,
+    todayInJst,
+} from './leaderboard.logic.mjs';
 import { advanceScrollPosition, getScrollOverflow } from './score-scroll.logic.mjs';
 import { ProgressionChart, ProgressionPlayerList } from './ScoreProgression';
 import datadogLogo from './assets/datadog-logo-horizontal-white.svg';
@@ -16,6 +21,7 @@ type DisplayMode = 'auto' | 'scores' | 'progression';
 type BoardView = Exclude<DisplayMode, 'auto'>;
 
 const SETTINGS_KEY = 'minecraft-leaderboard:settings:v1';
+const DATE_RANGE_KEY = 'minecraft-leaderboard:date-range:v1';
 const DURATION_KEY = 'minecraft-leaderboard:game-duration:v1';
 const DISPLAY_MODE_KEY = 'minecraft-leaderboard:display-mode:v1';
 const AUTO_SWITCH_MS = 30_000;
@@ -83,6 +89,27 @@ function readDisplayMode(): DisplayMode {
 function saveSettings(settings: Settings) {
     try {
         window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function readDateRangePreference() {
+    try {
+        const saved = window.localStorage.getItem(DATE_RANGE_KEY);
+        return resolveDateRangePreference(saved ? JSON.parse(saved) as unknown : null);
+    } catch {
+        return resolveDateRangePreference(null);
+    }
+}
+
+function saveDateRangePreference(preset: string, range: DateRange) {
+    try {
+        const preference = preset === 'custom'
+            ? { preset, fromDate: range.fromDate, toDate: range.toDate }
+            : { preset };
+        window.localStorage.setItem(DATE_RANGE_KEY, JSON.stringify(preference));
         return true;
     } catch {
         return false;
@@ -583,8 +610,8 @@ function SettingsDialog({
 }
 
 function App() {
-    const [range, setRange] = useState<DateRange>(() => presetDateRange('today'));
-    const [rangePreset, setRangePreset] = useState('today');
+    const [dateRangePreference, setDateRangePreference] = useState(readDateRangePreference);
+    const { range, preset: rangePreset } = dateRangePreference;
     const [gameDuration, setGameDuration] = useState(() => {
         try {
             const saved = window.localStorage.getItem(DURATION_KEY);
@@ -679,8 +706,7 @@ function App() {
             filters: next.filters.filter((filter) => filter.key !== 'game_duration'),
         };
         setSettings(cleaned);
-        setRange(nextRange);
-        setRangePreset(nextRangePreset);
+        setDateRangePreference({ range: nextRange, preset: nextRangePreset });
         setGameDuration(nextDuration);
         if (nextDisplayMode !== displayMode) {
             setDisplayMode(nextDisplayMode);
@@ -688,6 +714,7 @@ function App() {
         }
         setSettingsOpen(false);
         const settingsSaved = saveSettings(cleaned);
+        const dateRangeSaved = saveDateRangePreference(nextRangePreset, nextRange);
         let durationSaved = true;
         try {
             window.localStorage.setItem(DURATION_KEY, nextDuration);
@@ -695,7 +722,7 @@ function App() {
         } catch {
             durationSaved = false;
         }
-        setNotice(settingsSaved && durationSaved
+        setNotice(settingsSaved && dateRangeSaved && durationSaved
             ? '表示条件を適用しました。'
             : '表示条件を適用しました (一部はこのページを開いている間だけ有効です)。');
         window.setTimeout(() => setNotice(''), 3500);

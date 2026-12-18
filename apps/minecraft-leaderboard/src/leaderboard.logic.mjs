@@ -168,6 +168,32 @@ export function presetDateRange(preset, now = new Date()) {
     };
 }
 
+export function resolveDateRangePreference(preference, now = new Date()) {
+    const defaultPreference = () => ({
+        preset: 'today',
+        range: presetDateRange('today', now),
+    });
+    if (!preference || typeof preference !== 'object') return defaultPreference();
+
+    const { preset, fromDate, toDate } = preference;
+    if (preset === 'custom') {
+        if (
+            typeof fromDate !== 'string' ||
+            typeof toDate !== 'string' ||
+            !jstDateRangeWindow(fromDate, toDate, now)
+        ) {
+            return defaultPreference();
+        }
+        return { preset, range: { fromDate, toDate } };
+    }
+
+    if (['today', 'yesterday', 'past7d', 'past30d', 'past365d'].includes(preset)) {
+        return { preset, range: presetDateRange(preset, now) };
+    }
+
+    return defaultPreference();
+}
+
 export function buildLeaderboard(mainSeries, diamondSeries, obsidianSeries, excludedPlayers = []) {
     const excluded = new Set(excludedPlayers);
     const grouped = new Map();
