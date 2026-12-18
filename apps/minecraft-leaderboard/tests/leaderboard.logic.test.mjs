@@ -7,6 +7,7 @@ import {
     jstDateRangeWindow,
     jstDayWindow,
     presetDateRange,
+    resolveDateRangePreference,
     rollupSecondsForRange,
     shiftDateValue,
     todayInJst,
@@ -64,6 +65,38 @@ test('date-range presets and custom ranges use inclusive JST calendar days', () 
     });
     assert.equal(jstDateRangeWindow('2026-12-12', '2026-12-12', now), null);
     assert.equal(jstDateRangeWindow('2026-12-09', '2026-12-08', now), null);
+});
+
+test('saved date presets are recalculated for the current Tokyo date', () => {
+    const now = new Date('2026-12-10T16:00:00.000Z');
+    assert.deepEqual(resolveDateRangePreference({ preset: 'past7d' }, now), {
+        preset: 'past7d',
+        range: { fromDate: '2026-12-05', toDate: '2026-12-11' },
+    });
+});
+
+test('saved custom date ranges are restored when they remain valid', () => {
+    const now = new Date('2026-12-10T16:00:00.000Z');
+    assert.deepEqual(resolveDateRangePreference({
+        preset: 'custom',
+        fromDate: '2026-12-08',
+        toDate: '2026-12-10',
+    }, now), {
+        preset: 'custom',
+        range: { fromDate: '2026-12-08', toDate: '2026-12-10' },
+    });
+});
+
+test('invalid saved custom ranges fall back to today', () => {
+    const now = new Date('2026-12-10T16:00:00.000Z');
+    assert.deepEqual(resolveDateRangePreference({
+        preset: 'custom',
+        fromDate: '2026-12-12',
+        toDate: '2026-12-12',
+    }, now), {
+        preset: 'today',
+        range: { fromDate: '2026-12-11', toDate: '2026-12-11' },
+    });
 });
 
 test('adaptive rollup stays under the Datadog epoch limit for a year-long query', () => {

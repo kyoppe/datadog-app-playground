@@ -24,6 +24,11 @@ export type LeaderboardData = {
     obsidianLeaders: LeaderboardEntry[];
 };
 
+export type DateRangePreference = {
+    preset: string;
+    range: { fromDate: string; toDate: string };
+};
+
 export function todayInJst(now?: Date): string;
 export function shiftDateValue(value: string, days: number): string;
 export function jstDayWindow(value: string): { from: string; to: string } | null;
@@ -37,6 +42,10 @@ export function presetDateRange(
     preset: string,
     now?: Date,
 ): { fromDate: string; toDate: string };
+export function resolveDateRangePreference(
+    preference: unknown,
+    now?: Date,
+): DateRangePreference;
 export function buildLeaderboard(
     mainSeries: MetricSeries[],
     diamondSeries: MetricSeries[],
